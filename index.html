@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job Agent — Admin Console</title>
+<style>
+  :root {
+    --bg: #f4f6f8;
+    --panel: #ffffff;
+    --ink: #14202b;
+    --muted: #5c6b7a;
+    --line: #e3e8ee;
+    --accent: #0f6b63;
+    --accent-soft: #e2f3f0;
+    --blue: #1d5fbf;
+    --blue-soft: #e5eefb;
+    --amber: #9a6400;
+    --amber-soft: #fdf1d8;
+    --green: #1c7a43;
+    --green-soft: #e2f5e9;
+    --red: #b42318;
+    --red-soft: #fde8e6;
+    --shadow: 0 1px 2px rgba(16, 32, 48, .06), 0 8px 24px rgba(16, 32, 48, .05);
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  a { color: var(--blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+  header { background: #0e2a2a; color: #f2fbf9; padding: 30px 0 26px; }
+  .head-row { display: flex; gap: 20px; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; }
+  .eyebrow { font-size: 11px; letter-spacing: .14em; font-weight: 700; color: #8fd3c8; margin-bottom: 6px; }
+  h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -.01em; }
+  h1 span { font-weight: 400; color: #a9d8d0; }
+  .sub { margin: 8px 0 0; color: #b7d6d1; max-width: 680px; }
+  .head-meta { text-align: right; font-size: 12.5px; color: #a9d8d0; white-space: nowrap; }
+  .head-meta strong { display: block; color: #f2fbf9; font-size: 14px; font-weight: 600; }
+  main { padding: 26px 0 40px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; margin-bottom: 22px; }
+  .stat {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    padding: 16px 18px; box-shadow: var(--shadow);
+  }
+  .stat .label { font-size: 12px; color: var(--muted); font-weight: 600; letter-spacing: .02em; }
+  .stat .value { font-size: 30px; font-weight: 700; letter-spacing: -.02em; margin-top: 4px; }
+  .stat .hint { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .stat.blue .value { color: var(--blue); }
+  .stat.amber .value { color: var(--amber); }
+  .stat.green .value { color: var(--green); }
+  .section-title { font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
+  .picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 26px; }
+  .pick {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px;
+    box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 8px; min-width: 0;
+  }
+  .pick-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .pick-title { font-size: 15px; font-weight: 700; line-height: 1.3; margin: 0; overflow-wrap: anywhere; }
+  .pick-company { color: var(--muted); font-size: 13px; }
+  .pick-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .pick-actions { margin-top: auto; display: flex; gap: 8px; padding-top: 4px; }
+  .panel {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    box-shadow: var(--shadow); overflow: hidden;
+  }
+  .toolbar {
+    display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap;
+    padding: 14px 16px; border-bottom: 1px solid var(--line);
+  }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tab {
+    border: 1px solid var(--line); background: #f8fafb; color: var(--muted); font: inherit; font-size: 12.5px;
+    font-weight: 600; padding: 6px 12px; border-radius: 999px; cursor: pointer;
+  }
+  .tab .n { opacity: .7; margin-left: 4px; font-weight: 500; }
+  .tab.active { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .tab.active .n { opacity: .85; }
+  #q {
+    flex: 0 1 280px; min-width: 180px; border: 1px solid var(--line); border-radius: 8px;
+    padding: 8px 12px; font: inherit; font-size: 13px; color: var(--ink); background: #fff;
+  }
+  #q:focus { outline: 2px solid #9ed6cd; outline-offset: 1px; border-color: #6fb9ad; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th {
+    text-align: left; font-size: 11.5px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted);
+    font-weight: 700; padding: 10px 14px; border-bottom: 1px solid var(--line); background: #fafbfc; white-space: nowrap;
+  }
+  td { padding: 12px 14px; border-bottom: 1px solid #eef2f5; vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  tr.row:hover td { background: #fbfcfd; }
+  .score {
+    display: inline-flex; align-items: center; justify-content: center; min-width: 40px; height: 28px;
+    border-radius: 8px; font-weight: 700; font-size: 13px; font-variant-numeric: tabular-nums;
+  }
+  .score.high { background: var(--green-soft); color: var(--green); }
+  .score.mid { background: var(--accent-soft); color: var(--accent); }
+  .score.low { background: var(--amber-soft); color: var(--amber); }
+  .score.weak { background: #edf0f3; color: var(--muted); }
+  .role { font-weight: 650; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+  .role a { color: var(--ink); }
+  .role a:hover { color: var(--blue); }
+  .co { color: var(--ink); font-weight: 500; font-size: 13px; }
+  .loc { color: var(--muted); font-size: 12.5px; }
+  .reasons { color: var(--muted); font-size: 11.5px; margin-top: 3px; max-width: 360px; }
+  .pill {
+    display: inline-block; font-size: 11.5px; font-weight: 650; padding: 3px 9px; border-radius: 999px;
+    white-space: nowrap; line-height: 1.5;
+  }
+  .pill.src { background: #eef2f6; color: #44566a; }
+  .pill.new { background: var(--blue-soft); color: var(--blue); }
+  .pill.review { background: var(--amber-soft); color: var(--amber); }
+  .pill.applied { background: var(--green-soft); color: var(--green); }
+  .pill.failed { background: var(--red-soft); color: var(--red); }
+  .pill.dry_run, .pill.skipped { background: #eef2f6; color: var(--muted); }
+  .muted { color: var(--muted); font-size: 12.5px; }
+  .btn {
+    display: inline-block; font-size: 12.5px; font-weight: 650; padding: 6px 11px; border-radius: 8px;
+    border: 1px solid var(--line); background: #fff; color: var(--ink); white-space: nowrap; cursor: pointer;
+  }
+  .btn:hover { text-decoration: none; border-color: #b9c6d3; background: #f8fafc; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover { background: #0b5a53; }
+  .btn.small { padding: 4px 9px; font-size: 12px; }
+  .mark-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .empty { padding: 34px 16px; text-align: center; color: var(--muted); margin: 0; display: none; }
+  .console-hint {
+    display: none; background: var(--blue-soft); border: 1px solid #c9dcf6; color: #1b3f73;
+    border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; font-size: 13px;
+  }
+  .console-hint code { background: #fff; border: 1px solid #c9dcf6; border-radius: 5px; padding: 1px 5px; }
+  .toast {
+    position: fixed; right: 20px; bottom: 20px; max-width: 420px; background: #0e2a2a; color: #f2fbf9;
+    padding: 12px 16px; border-radius: 10px; font-size: 13px; box-shadow: 0 10px 30px rgba(0, 0, 0, .25);
+    display: none; z-index: 50; white-space: pre-wrap;
+  }
+  .toast.show { display: block; }
+  .toast.err { background: #7a1a12; }
+  .btn[disabled] { opacity: .6; cursor: progress; }
+  .act-note { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+  .btn.danger { color: var(--red); border-color: #f0c4bf; }
+  .btn.danger:hover { background: var(--red-soft); }
+  .admin-bar {
+    display: none; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    background: #0e2a2a; color: #f2fbf9; border-radius: 12px; padding: 12px 16px; margin-bottom: 14px;
+  }
+  .admin-bar .admin-title { font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+  .admin-bar .admin-sub { font-weight: 400; text-transform: none; letter-spacing: 0; color: #a9d8d0; margin-left: 8px; font-size: 12px; }
+  .admin-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .admin-bar .btn { background: #17403d; border-color: #2a5a55; color: #eaf7f4; }
+  .admin-bar .btn:hover { background: #1f504b; }
+  .admin-bar .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .admin-status { font-size: 12px; color: #a9d8d0; }
+  .bulk-bar {
+    display: none; align-items: center; gap: 8px; flex-wrap: wrap;
+    background: var(--blue-soft); border: 1px solid #c9dcf6; border-radius: 10px; padding: 9px 14px; margin-bottom: 14px;
+    font-size: 13px; color: #1b3f73;
+  }
+  .bulk-bar #bulkCount { font-weight: 700; margin-right: 4px; }
+  .chk-col { width: 34px; }
+  .row-check { width: 16px; height: 16px; accent-color: #0f6b63; cursor: pointer; }
+  tr.selected td { background: #eef5ff; }
+  footer { margin-top: 22px; color: var(--muted); font-size: 12.5px; line-height: 1.6; }
+  footer strong { color: var(--ink); font-weight: 600; }
+  .gate { padding: 20px 22px; margin-bottom: 18px; }
+  .gate h2 { margin: 0 0 8px; font-size: 17px; }
+  .gate p, .gate li { font-size: 13px; }
+  .gate ol { margin: 6px 0 0 18px; padding: 0; }
+  .gate code { background: #f1f4f7; border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; }
+  .gate-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+  #tokenInput { flex: 1 1 320px; border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; font: inherit; font-size: 13px; }
+  .gate-msg { font-size: 12.5px; color: var(--muted); }
+  .gate-msg.err { color: var(--red); }
+  @media (max-width: 900px) {
+    .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .picks { grid-template-columns: 1fr; }
+    .head-meta { text-align: left; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap head-row">
+    <div>
+      <div class="eyebrow">ADMIN CONSOLE · GITHUB-HOSTED</div>
+      <h1>Job Agent <span>— Admin</span></h1>
+      <p class="sub">Runs in GitHub Actions on your private repo. This page holds no data — it reads the private state with your token and sends every action to GitHub Actions.</p>
+    </div>
+    <div class="head-meta">
+      <strong id="genAt">not connected</strong>
+      <span id="connState"></span>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <section class="panel gate" id="gate">
+    <h2>Connect your GitHub repo</h2>
+    <p>Create a <strong>fine-grained personal access token</strong> limited to <code>abdelsalamx/job-agent</code> and paste it here. The token is stored only in this browser (localStorage), never in this page or the repo.</p>
+    <ol>
+      <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a> → <em>Generate new token</em> (fine-grained).</li>
+      <li>Repository access → <em>Only select repositories</em> → <code>abdelsalamx/job-agent</code>.</li>
+      <li>Permissions → Repository permissions: <strong>Contents: Read-only</strong> and <strong>Actions: Read and write</strong> (Metadata: Read-only is added automatically).</li>
+      <li>Generate the token and paste it below.</li>
+    </ol>
+    <div class="gate-row">
+      <input id="tokenInput" type="password" placeholder="github_pat_…" autocomplete="off" spellcheck="false">
+      <button type="button" class="btn primary" id="connectBtn">Connect</button>
+      <span class="gate-msg" id="gateMsg"></span>
+    </div>
+  </section>
+
+  <section class="admin-bar" id="adminBar">
+    <div class="admin-title">Admin console <span class="admin-sub" id="adminSub">actions run in GitHub Actions · all permissions</span></div>
+    <div class="admin-actions">
+      <button type="button" class="btn small primary" data-run="search">Run search now</button>
+      <button type="button" class="btn small" data-run="review">Work review queue</button>
+      <button type="button" class="btn small" data-run="apply">Auto-apply eligible</button>
+      <button type="button" class="btn small" data-act="reload">Refresh</button>
+      <button type="button" class="btn small" data-act="disconnect">Disconnect</button>
+      <span class="admin-status" id="adminStatus"></span>
+    </div>
+  </section>
+  <div class="bulk-bar" id="bulkBar">
+    <span id="bulkCount">0 selected</span>
+    <button type="button" class="btn small primary" data-bulk="send">Send selected</button>
+    <button type="button" class="btn small" data-bulk="prepare">Prepare</button>
+    <button type="button" class="btn small" data-bulk="mark-applied">Mark applied</button>
+    <button type="button" class="btn small" data-bulk="dismiss">Dismiss</button>
+    <button type="button" class="btn small" data-bulk="reopen">Reopen</button>
+    <button type="button" class="btn small danger" data-bulk="delete">Delete</button>
+    <button type="button" class="btn small" data-act="clear-sel">Clear</button>
+  </div>
+  <div class="console-hint" id="consoleHint"></div>
+  <section class="stats" id="stats"></section>
+
+  <h2 class="section-title">Top picks still open</h2>
+  <section class="picks" id="topPicks"></section>
+
+  <section class="panel">
+    <div class="toolbar">
+      <div class="tabs" id="tabs"></div>
+      <input id="q" type="search" placeholder="Search title, company, location…" autocomplete="off">
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="chk-col" id="chkHead"></th>
+            <th>Score</th>
+            <th>Role</th>
+            <th>Company &amp; location</th>
+            <th>Source</th>
+            <th>Posted</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <p class="empty" id="empty">No jobs match this filter.</p>
+    </div>
+  </section>
+
+  <footer>
+    <strong>How to read this:</strong> <span class="pill new">new</span> = matched, not yet actioned ·
+    <span class="pill review">review</span> = agent needs your go-ahead: send it from here ·
+    <span class="pill applied">applied</span> = submitted automatically or sent by the agent ·
+    <span class="pill failed">failed</span> = auto-apply error, open the link and apply manually.
+    Every button dispatches the <code>admin.yml</code> workflow on <code>abdelsalamx/job-agent</code>; the page refreshes when it finishes.
+  </footer>
+</main>
+<div id="toast" class="toast"></div>
+
+<script>
+const CFG = {
+  owner: "abdelsalamx",
+  repo: "job-agent",
+  branch: "state",
+  ref: "main",
+  workflow: "admin.yml",
+};
+const API = "https://api.github.com";
+const TOKEN_KEY = "ja_gh_token";
+
+let TOKEN = localStorage.getItem(TOKEN_KEY) || "";
+let JOBS = [];
+let STATS = { total: 0, by_status: {} };
+let activeTab = "all";
+let query = "";
+let selected = new Set();
+let busy = false;
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const scoreClass = (s) => s >= 70 ? "high" : s >= 55 ? "mid" : s >= 40 ? "low" : "weak";
+const sourceLabel = (s) => ({ linkedin: "LinkedIn", linkedin_post: "LinkedIn post", greenhouse: "Greenhouse", lever: "Lever", arbeitnow: "Arbeitnow", remotive: "Remotive", remoteok: "Remote OK" }[s] || s);
+const statusLabel = (s) => ({ new: "new", review: "review", applied: "applied", failed: "failed", skipped: "skipped" }[s] || s);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ------------------------------------------------------------------ GitHub API
+async function gh(method, path, body) {
+  const headers = { "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
+  if (TOKEN) headers["Authorization"] = "Bearer " + TOKEN;
+  let res;
+  try {
+    res = await fetch(API + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  } catch (err) {
+    throw new Error("network error: " + err.message);
+  }
+  if (!res.ok) {
+    let msg = res.status + " " + res.statusText;
+    try { const j = await res.json(); if (j && j.message) msg = res.status + " " + j.message; } catch (e) {}
+    throw new Error(msg);
+  }
+  if (res.status === 204) return null;
+  const text = await res.text();
+  if (!text) return null;
+  try { return JSON.parse(text); } catch (e) { return { raw: text }; }
+}
+
+function b64ToUtf8(b64) {
+  const bin = atob(String(b64 || "").replace(/\s/g, ""));
+  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+
+async function ghFileText(path) {
+  const info = await gh("GET", `/repos/${CFG.owner}/${CFG.repo}/contents/${path}?ref=${CFG.branch}`);
+  if (info && info.content) return b64ToUtf8(info.content);
+  if (info && info.sha) {
+    const blob = await gh("GET", `/repos/${CFG.owner}/${CFG.repo}/git/blobs/${info.sha}`);
+    return b64ToUtf8(blob.content);
+  }
+  throw new Error("empty file: " + path);
+}
+
+async function loadSnapshot() {
+  let snap;
+  try {
+    snap = JSON.parse(await ghFileText("reports/dashboard.json"));
+  } catch (err) {
+    throw new Error("Cannot read reports/dashboard.json on the '" + CFG.branch + "' branch (" + err.message + "). Run the agent once in GitHub Actions to create it.");
+  }
+  JOBS = Array.isArray(snap.jobs) ? snap.jobs : [];
+  STATS = snap.stats || { by_status: {} };
+  STATS.total = JOBS.length;
+  document.getElementById("genAt").textContent = "state from " + (snap.generated_at || "?");
+}
+
+// ------------------------------------------------------------------ rendering
+function filtered() {
+  const q = query.trim().toLowerCase();
+  return JOBS.filter((j) => {
+    if (activeTab !== "all" && j.status !== activeTab) return false;
+    if (!q) return true;
+    return [j.title, j.company, j.location, j.source].join(" ").toLowerCase().includes(q);
+  });
+}
+
+function renderStats() {
+  const b = STATS.by_status || {};
+  const cards = [
+    { label: "Jobs tracked", value: STATS.total, hint: "all jobs in the DB", cls: "" },
+    { label: "New matches", value: b.new || 0, hint: "not actioned yet", cls: "blue" },
+    { label: "Ready to review", value: b.review || 0, hint: "need your go-ahead", cls: "amber" },
+    { label: "Applied", value: b.applied || 0, hint: (STATS.applied_today || 0) + " today", cls: "green" },
+    { label: "Skipped", value: b.skipped || 0, hint: "dismissed / cleared", cls: "" },
+    { label: "Failed", value: b.failed || 0, hint: "apply manually", cls: "" },
+  ];
+  document.getElementById("stats").innerHTML = cards.map((c) => `
+    <div class="stat ${c.cls}">
+      <div class="label">${esc(c.label)}</div>
+      <div class="value">${c.value}</div>
+      <div class="hint">${esc(c.hint)}</div>
+    </div>`).join("");
+}
+
+function renderTabs() {
+  const counts = { all: JOBS.length, new: 0, review: 0, applied: 0, failed: 0, skipped: 0 };
+  JOBS.forEach((j) => { if (counts[j.status] !== undefined) counts[j.status]++; });
+  const tabs = [["all", "All"], ["new", "New"], ["review", "Review"], ["applied", "Applied"], ["skipped", "Skipped"], ["failed", "Failed"]];
+  document.getElementById("tabs").innerHTML = tabs.map(([key, label]) =>
+    `<button class="tab ${activeTab === key ? "active" : ""}" data-tab="${key}">${label}<span class="n">${counts[key]}</span></button>`
+  ).join("");
+  document.querySelectorAll(".tab").forEach((btn) => btn.addEventListener("click", () => {
+    activeTab = btn.dataset.tab;
+    renderTabs();
+    renderRows();
+  }));
+}
+
+function letterBtn(j, cls = "small") {
+  if (!j.cover_letter) return "";
+  return `<button type="button" class="btn ${cls}" data-letter="${esc(j.cover_letter)}">Cover letter</button>`;
+}
+
+function renderPicks() {
+  const picks = JOBS.filter((j) => j.status === "new" || j.status === "review").slice(0, 3);
+  const box = document.getElementById("topPicks");
+  if (!picks.length) { box.innerHTML = `<div class="pick"><div class="pick-company">No open matches yet — run the agent to fetch fresh jobs.</div></div>`; return; }
+  box.innerHTML = picks.map((j) => `
+    <div class="pick">
+      <div class="pick-top">
+        <div>
+          <p class="pick-title">${esc(j.title)}</p>
+          <div class="pick-company">${esc(j.company || "—")}</div>
+        </div>
+        <span class="score ${scoreClass(j.score)}">${j.score}</span>
+      </div>
+      <div class="pick-meta">
+        <span class="pill src">${esc(sourceLabel(j.source))}</span>
+        <span class="pill ${esc(j.status)}">${esc(statusLabel(j.status))}</span>
+        <span class="loc">${esc(j.location || "")}</span>
+      </div>
+      <div class="pick-actions">
+        <a class="btn small" href="${esc(j.url)}" target="_blank" rel="noopener">Open job</a>
+        ${letterBtn(j, "small")}
+        ${j.status !== "applied" && j.review_kind !== "external" && j.review_kind !== "closed" ? `<button type="button" class="btn primary small" data-console="send" data-id="${esc(j.id)}">${j.review_kind === "email" ? "Send email" : "Send"}</button>` : ""}
+      </div>
+    </div>`).join("");
+}
+
+function rowActions(j) {
+  const id = esc(j.id);
+  const B = (act, label, cls = "") => `<button type="button" class="btn small ${cls}" data-console="${act}" data-id="${id}">${label}</button>`;
+  const kind = j.review_kind || "";
+  let html = "";
+  let note = "";
+  if (j.status === "applied") {
+    html = B("reopen", "Reopen") + B("delete", "Delete", "danger");
+  } else if (kind === "external") {
+    html = `<a class="btn small primary" href="${esc(j.url)}" target="_blank" rel="noopener">Open &amp; apply</a>`
+      + B("mark-applied", "Mark applied") + B("dismiss", "Dismiss") + B("delete", "Delete", "danger");
+    note = "Apply on the employer site, then mark it applied here.";
+  } else if (kind === "closed") {
+    html = B("dismiss", "Dismiss") + B("delete", "Delete", "danger");
+    note = "Posting closed — dismiss it.";
+  } else {
+    const label = kind === "email" ? "Send email" : "Send application";
+    html = B("send", label, "primary") + B("prepare", "Prepare") + B("mark-applied", "Mark applied")
+      + B("dismiss", "Dismiss") + B("delete", "Delete", "danger");
+    if (kind === "email" && j.review_email) note = `email: ${esc(j.review_email)}`;
+    else if (kind === "easy_apply" && (j.questions || []).length) note = `the agent will ask ${j.questions.length} missing answer(s) first`;
+  }
+  return `<div class="mark-row">${html}</div>${note ? `<div class="act-note">${note}</div>` : ""}`;
+}
+
+function renderRows() {
+  const list = filtered();
+  const rows = document.getElementById("rows");
+  rows.innerHTML = list.map((j) => `
+    <tr class="row">
+      <td class="chk-col"><input type="checkbox" class="row-check" data-id="${esc(j.id)}" aria-label="Select job"></td>
+      <td><span class="score ${scoreClass(j.score)}">${j.score}</span></td>
+      <td>
+        <div class="role"><a href="${esc(j.url)}" target="_blank" rel="noopener">${esc(j.title)}</a></div>
+        <div class="reasons">${esc((j.reasons || []).join(" · "))}</div>
+      </td>
+      <td>
+        <div class="co">${esc(j.company || "—")}</div>
+        <div class="loc">${esc(j.location || "")}</div>
+      </td>
+      <td><span class="pill src">${esc(sourceLabel(j.source))}</span></td>
+      <td class="muted">${esc(j.posted_at || "—")}</td>
+      <td>
+        <span class="pill ${esc(j.status)}">${esc(statusLabel(j.status))}</span>
+        ${j.apply_note ? `<div class="reasons">${esc(j.apply_note)}</div>` : ""}
+      </td>
+      <td>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <a class="btn small" href="${esc(j.url)}" target="_blank" rel="noopener">Open</a>
+          ${j.cover_letter ? `<button type="button" class="btn small" data-letter="${esc(j.cover_letter)}">Letter</button>` : ""}
+        </div>
+        ${rowActions(j)}
+      </td>
+    </tr>`).join("");
+  document.getElementById("empty").style.display = list.length ? "none" : "block";
+  updateBulkBar();
+}
+
+function updateBulkBar() {
+  const bar = document.getElementById("bulkBar");
+  bar.style.display = selected.size ? "flex" : "none";
+  document.getElementById("bulkCount").textContent = selected.size + " selected";
+  document.querySelectorAll(".row-check[data-id]").forEach((cb) => {
+    const on = selected.has(cb.dataset.id);
+    cb.checked = on;
+    const tr = cb.closest("tr");
+    if (tr) tr.classList.toggle("selected", on);
+  });
+  const all = document.getElementById("checkAll");
+  if (all) {
+    const ids = filtered().map((j) => j.id);
+    all.checked = ids.length > 0 && ids.every((x) => selected.has(x));
+  }
+}
+
+function renderAll() {
+  renderStats();
+  renderTabs();
+  renderPicks();
+  renderRows();
+}
+
+// ------------------------------------------------------------------ feedback
+let toastTimer = null;
+function showToast(text, isError) {
+  const el = document.getElementById("toast");
+  el.textContent = text;
+  el.classList.toggle("err", !!isError);
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 9000);
+}
+function setStatus(text) {
+  document.getElementById("adminStatus").textContent = text || "";
+}
+
+// ------------------------------------------------------------ dispatch + poll
+async function dispatch(inputs, label) {
+  if (busy) { showToast("A GitHub Action from this page is still running — wait for it to finish.", true); return; }
+  busy = true;
+  setStatus(label + ": queueing GitHub Action…");
+  const t0 = Date.now();
+  try {
+    await gh("POST", `/repos/${CFG.owner}/${CFG.repo}/actions/workflows/${CFG.workflow}/dispatches`, { ref: CFG.ref, inputs });
+  } catch (err) {
+    busy = false;
+    setStatus("");
+    showToast("GitHub refused the action: " + err.message, true);
+    return;
+  }
+  showToast(label + ": queued on GitHub Actions…", false);
+  pollRun(t0, label);
+}
+
+async function pollRun(t0, label) {
+  const wf = `/repos/${CFG.owner}/${CFG.repo}/actions/workflows/${CFG.workflow}/runs?event=workflow_dispatch&per_page=5`;
+  for (let i = 0; i < 120; i++) {
+    await sleep(i === 0 ? 2000 : 5000);
+    let data;
+    try { data = await gh("GET", wf); } catch (err) { continue; }
+    const runs = (data && data.workflow_runs) || [];
+    const run = runs.find((r) => new Date(r.created_at).getTime() >= t0 - 15000);
+    if (!run) { setStatus(label + ": waiting for GitHub to start the run…"); continue; }
+    if (run.status !== "completed") {
+      setStatus(label + ": " + (run.status === "queued" ? "queued" : "running") + " on GitHub Actions…");
+      continue;
+    }
+    const ok = run.conclusion === "success";
+    setStatus(label + ": finished (" + run.conclusion + ")");
+    showToast(
+      ok ? (label + " — done, data refreshed.") : (label + " — run ended with: " + run.conclusion + ". Open the Actions run log on GitHub for details."),
+      !ok
+    );
+    busy = false;
+    try { await loadSnapshot(); renderAll(); } catch (err) { showToast(err.message, true); }
+    setTimeout(() => setStatus(""), 10000);
+    return;
+  }
+  busy = false;
+  setStatus(label + ": still running on GitHub — hit Refresh in a minute.");
+}
+
+// ------------------------------------------------------------------ auth flow
+function setConnectedUI(on) {
+  document.getElementById("gate").style.display = on ? "none" : "block";
+  document.getElementById("adminBar").style.display = on ? "flex" : "none";
+  document.getElementById("connState").textContent = on ? "connected to " + CFG.owner + "/" + CFG.repo : "not connected";
+  document.getElementById("chkHead").innerHTML = on ? '<input type="checkbox" class="row-check" id="checkAll" title="Select all visible">' : "";
+  if (on) {
+    const all = document.getElementById("checkAll");
+    if (all) all.addEventListener("change", (e) => {
+      const ids = filtered().map((j) => j.id);
+      if (e.target.checked) ids.forEach((x) => selected.add(x)); else ids.forEach((x) => selected.delete(x));
+      updateBulkBar();
+    });
+  }
+}
+
+async function connect(token) {
+  const msg = document.getElementById("gateMsg");
+  msg.classList.remove("err");
+  msg.textContent = "checking token…";
+  TOKEN = token.trim();
+  if (!TOKEN) { msg.textContent = "Paste a token first."; msg.classList.add("err"); return; }
+  try {
+    const user = await gh("GET", "/user");
+    await gh("GET", `/repos/${CFG.owner}/${CFG.repo}`);
+    localStorage.setItem(TOKEN_KEY, TOKEN);
+    msg.textContent = "";
+    document.getElementById("adminSub").textContent = "signed in as @" + (user && user.login || "?") + " · actions run in GitHub Actions";
+    setConnectedUI(true);
+    await loadSnapshot();
+    renderAll();
+  } catch (err) {
+    TOKEN = "";
+    localStorage.removeItem(TOKEN_KEY);
+    msg.textContent = "Token rejected: " + err.message;
+    msg.classList.add("err");
+    setConnectedUI(false);
+  }
+}
+
+async function start() {
+  if (!TOKEN) { setConnectedUI(false); return; }
+  try {
+    const user = await gh("GET", "/user");
+    await gh("GET", `/repos/${CFG.owner}/${CFG.repo}`);
+    document.getElementById("adminSub").textContent = "signed in as @" + (user && user.login || "?") + " · actions run in GitHub Actions";
+    setConnectedUI(true);
+    await loadSnapshot();
+    renderAll();
+  } catch (err) {
+    TOKEN = "";
+    localStorage.removeItem(TOKEN_KEY);
+    setConnectedUI(false);
+    const msg = document.getElementById("gateMsg");
+    msg.textContent = "Saved token no longer works (" + err.message + ") — paste a new one.";
+    msg.classList.add("err");
+  }
+}
+
+// ------------------------------------------------------------------ events
+document.getElementById("connectBtn").addEventListener("click", () => connect(document.getElementById("tokenInput").value));
+document.getElementById("tokenInput").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") connect(e.target.value);
+});
+
+document.addEventListener("change", (e) => {
+  const cb = e.target.closest(".row-check");
+  if (!cb || !cb.dataset.id || cb.id === "checkAll") return;
+  if (cb.checked) selected.add(cb.dataset.id); else selected.delete(cb.dataset.id);
+  updateBulkBar();
+});
+
+document.addEventListener("click", async (e) => {
+  // cover letter viewer (private file via API)
+  const letter = e.target.closest("[data-letter]");
+  if (letter) {
+    const win = window.open("", "_blank");
+    try {
+      const text = await ghFileText(letter.dataset.letter);
+      const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+      if (win) win.location = url; else window.open(url, "_blank");
+    } catch (err) {
+      if (win) win.close();
+      showToast("Could not load cover letter: " + err.message, true);
+    }
+    return;
+  }
+
+  const btn = e.target.closest("[data-console]");
+  if (btn) {
+    const id = btn.dataset.id;
+    const act = btn.dataset.console;
+    const job = JOBS.find((x) => x.id === id) || {};
+    if (act === "send") {
+      const answers = {};
+      for (const q of (job.questions || [])) {
+        const a = window.prompt("Answer needed before the agent can send:\n\n" + q);
+        if (a === null || !a.trim()) { showToast("Cancelled — nothing was sent.", true); return; }
+        answers[q] = a.trim();
+      }
+      const inputs = { action: "send", job_id: id, answers: JSON.stringify(answers) };
+      dispatch(inputs, (job.review_kind === "email" ? "Send email" : "Send application") + " · " + (job.title || id).slice(0, 40));
+      return;
+    }
+    if (act === "delete" && !window.confirm("Delete this job from the database?\n\n" + (job.title || id))) return;
+    if (["dismiss", "mark-applied", "reopen", "delete", "prepare"].includes(act)) {
+      dispatch({ action: act, job_id: id }, act + " · " + (job.title || id).slice(0, 40));
+    }
+    return;
+  }
+
+  const bulkBtn = e.target.closest("[data-bulk]");
+  if (bulkBtn) {
+    const action = bulkBtn.dataset.bulk;
+    const ids = Array.from(selected);
+    if (!ids.length) return;
+    if (action === "delete" && !window.confirm(`Delete ${ids.length} job(s) from the database?`)) return;
+    if (action === "send" && !window.confirm(`Send/apply to ${ids.length} selected job(s)? The gate is bypassed for explicit selections.`)) return;
+    dispatch({ action: "bulk", bulk_action: action, ids: ids.join(",") }, `Bulk ${action} (${ids.length})`);
+    return;
+  }
+
+  const runBtn = e.target.closest("[data-run]");
+  if (runBtn) {
+    dispatch({ action: "run", task: runBtn.dataset.run }, "Agent task: " + runBtn.dataset.run);
+    return;
+  }
+
+  const actBtn = e.target.closest("[data-act]");
+  if (actBtn) {
+    const act = actBtn.dataset.act;
+    if (act === "reload") {
+      try { await loadSnapshot(); renderAll(); showToast("Refreshed from the state branch.", false); }
+      catch (err) { showToast(err.message, true); }
+    }
+    if (act === "clear-sel") { selected.clear(); updateBulkBar(); }
+    if (act === "disconnect") { localStorage.removeItem(TOKEN_KEY); TOKEN = ""; location.reload(); }
+  }
+});
+
+document.getElementById("q").addEventListener("input", (e) => { query = e.target.value; renderRows(); });
+
+start();
+</script>
+</body>
+</html>
