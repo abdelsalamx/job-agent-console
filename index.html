@@ -222,10 +222,10 @@
     <ol>
       <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a> → <em>Generate new token</em> (fine-grained).</li>
       <li>Repository access → <em>Only select repositories</em> → <code>abdelsalamx/job-agent</code>.</li>
-      <li>Permissions → Repository permissions: <strong>Contents: Read-only</strong> (the default is <em>No access</em> — this is the one people miss) and <strong>Actions: Read and write</strong> (Metadata: Read-only is added automatically).</li>
+      <li>Permissions → Repository permissions: <strong>Contents: Read-only</strong> and <strong>Actions: Read and write</strong> (Metadata: Read-only is added automatically). Both are required: Contents shows the jobs, Actions runs the buttons.</li>
       <li>Generate the token and paste it below.</li>
     </ol>
-    <p class="gate-note">Getting <code>403 Resource not accessible by personal access token</code>? The token is missing <strong>Contents: Read-only</strong> — edit the token at github.com/settings/personal-access-tokens, set it, and paste it again.</p>
+    <p class="gate-note">Getting <code>403 Resource not accessible by personal access token</code>? The token is missing a permission — edit it at github.com/settings/personal-access-tokens: <strong>Contents: Read-only</strong> if the dashboard won't load, <strong>Actions: Read and write</strong> if buttons fail, then paste the token again.</p>
     <div class="gate-row">
       <input id="tokenInput" type="password" placeholder="github_pat_…" autocomplete="off" spellcheck="false">
       <button type="button" class="btn primary" id="connectBtn">Connect</button>
@@ -255,6 +255,7 @@
     <button type="button" class="btn small" data-act="clear-sel">Clear</button>
   </div>
   <div class="console-hint" id="consoleHint"></div>
+  <div class="console-hint" id="permWarn" style="display:none;background:var(--red-soft);border-color:#f0c4bf;color:#7a1a12"></div>
   <section class="panel paste-panel" id="pastePanel">
     <div class="paste-head">
       <strong>Send an application from a pasted post or link</strong>
@@ -318,6 +319,7 @@ const API = "https://api.github.com";
 const TOKEN_KEY = "ja_gh_token";
 
 let TOKEN = localStorage.getItem(TOKEN_KEY) || "";
+let ACTIONS_OK = true;
 let JOBS = [];
 let STATS = { total: 0, by_status: {} };
 let activeTab = "all";
@@ -565,7 +567,7 @@ function showToast(text, isError) {
   el.classList.toggle("err", !!isError);
   el.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove("show"), 9000);
+  toastTimer = setTimeout(() => el.classList.remove("show"), isError ? 15000 : 9000);
 }
 function setStatus(text) {
   document.getElementById("adminStatus").textContent = text || "";
@@ -582,7 +584,15 @@ async function dispatch(inputs, label) {
   } catch (err) {
     busy = false;
     setStatus("");
-    showToast("GitHub refused the action: " + err.message, true);
+    let why = "GitHub refused the action: " + err.message;
+    if (err.status === 403) {
+      why = "Your token cannot start GitHub Actions (403 " + (err.detail || "forbidden") + "). " +
+        "Fix: github.com/settings/personal-access-tokens → open this token → Repository permissions → " +
+        "Actions: Read and write, then paste the token again.";
+    } else if (err.status === 404) {
+      why = "Workflow " + CFG.workflow + " was not found on '" + CFG.ref + "' (404). Push the latest job-agent code to main.";
+    }
+    showToast(why, true);
     return;
   }
   showToast(label + ": queued on GitHub Actions…", false);
@@ -618,11 +628,30 @@ async function pollRun(t0, label) {
 }
 
 // ------------------------------------------------------------------ auth flow
+async function checkActions() {
+  ACTIONS_OK = true;
+  try {
+    await gh("GET", `/repos/${CFG.owner}/${CFG.repo}/actions/workflows/${CFG.workflow}`);
+  } catch (err) {
+    ACTIONS_OK = false;
+  }
+  const warn = document.getElementById("permWarn");
+  if (!ACTIONS_OK) {
+    warn.style.display = "block";
+    warn.innerHTML = "<strong>Your token can view the dashboard but cannot access GitHub Actions</strong> — the buttons (Send, Prepare, Dismiss, Run, Paste) will fail with 403. Edit the token at github.com/settings/personal-access-tokens → Repository permissions → <strong>Actions: Read and write</strong>, then paste the token again.";
+  } else {
+    warn.style.display = "none";
+    warn.innerHTML = "";
+  }
+  return ACTIONS_OK;
+}
+
 function setConnectedUI(on) {
   document.getElementById("gate").style.display = on ? "none" : "block";
   document.getElementById("adminBar").style.display = on ? "flex" : "none";
   const pastePanel = document.getElementById("pastePanel");
   if (pastePanel) pastePanel.style.display = on ? "block" : "none";
+  if (!on) document.getElementById("permWarn").style.display = "none";
   document.getElementById("connState").textContent = on ? "connected to " + CFG.owner + "/" + CFG.repo : "not connected";
   document.getElementById("chkHead").innerHTML = on ? '<input type="checkbox" class="row-check" id="checkAll" title="Select all visible">' : "";
   if (on) {
@@ -675,6 +704,7 @@ async function connect(token) {
   msg.textContent = "";
   document.getElementById("adminSub").textContent = "signed in as @" + (user && user.login || "?") + " · actions run in GitHub Actions";
   setConnectedUI(true);
+  await checkActions();
   renderAll();
 }
 
@@ -686,6 +716,7 @@ async function start() {
     await loadSnapshot();
     document.getElementById("adminSub").textContent = "signed in as @" + (user && user.login || "?") + " · actions run in GitHub Actions";
     setConnectedUI(true);
+    await checkActions();
     renderAll();
   } catch (err) {
     TOKEN = "";
