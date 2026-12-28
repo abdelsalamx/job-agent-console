@@ -165,6 +165,19 @@
     font-size: 13px; color: #1b3f73;
   }
   .bulk-bar #bulkCount { font-weight: 700; margin-right: 4px; }
+  .paste-panel { display: none; padding: 14px 16px; margin-bottom: 14px; }
+  .paste-head { display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; margin-bottom: 8px; font-size: 13.5px; }
+  .paste-head .muted { font-size: 12px; }
+  #pasteText {
+    width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px;
+    font: inherit; font-size: 13px; color: var(--ink); background: #fff; resize: vertical; min-height: 76px;
+  }
+  #pasteText:focus, #pasteTo:focus { outline: 2px solid #9ed6cd; outline-offset: 1px; border-color: #6fb9ad; }
+  .paste-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+  #pasteTo {
+    flex: 1 1 300px; min-width: 200px; border: 1px solid var(--line); border-radius: 8px;
+    padding: 7px 11px; font: inherit; font-size: 13px; color: var(--ink); background: #fff;
+  }
   .chk-col { width: 34px; }
   .row-check { width: 16px; height: 16px; accent-color: #0f6b63; cursor: pointer; }
   tr.selected td { background: #eef5ff; }
@@ -242,6 +255,17 @@
     <button type="button" class="btn small" data-act="clear-sel">Clear</button>
   </div>
   <div class="console-hint" id="consoleHint"></div>
+  <section class="panel paste-panel" id="pastePanel">
+    <div class="paste-head">
+      <strong>Send an application from a pasted post or link</strong>
+      <span class="muted">Paste a hiring post's text (with the email address inside) or a link — the agent finds the email, writes the cover letter and sends it from Outlook with your CV attached.</span>
+    </div>
+    <textarea id="pasteText" rows="4" placeholder="Paste the post content here, e.g. &quot;We are hiring a Geophysicist in Cairo… send your CV to hr@company.com&quot; — or paste a link to the post."></textarea>
+    <div class="paste-row">
+      <input id="pasteTo" type="email" placeholder="Email (optional — defaults to the first email found in the post)" autocomplete="off">
+      <button type="button" class="btn primary" id="pasteSend">Send application email</button>
+    </div>
+  </section>
   <section class="stats" id="stats"></section>
 
   <h2 class="section-title">Top picks still open</h2>
@@ -597,6 +621,8 @@ async function pollRun(t0, label) {
 function setConnectedUI(on) {
   document.getElementById("gate").style.display = on ? "none" : "block";
   document.getElementById("adminBar").style.display = on ? "flex" : "none";
+  const pastePanel = document.getElementById("pastePanel");
+  if (pastePanel) pastePanel.style.display = on ? "block" : "none";
   document.getElementById("connState").textContent = on ? "connected to " + CFG.owner + "/" + CFG.repo : "not connected";
   document.getElementById("chkHead").innerHTML = on ? '<input type="checkbox" class="row-check" id="checkAll" title="Select all visible">' : "";
   if (on) {
@@ -685,6 +711,18 @@ document.addEventListener("change", (e) => {
 });
 
 document.addEventListener("click", async (e) => {
+  // pasted post / link -> application email
+  const pasteBtn = e.target.closest("#pasteSend");
+  if (pasteBtn) {
+    const text = document.getElementById("pasteText").value.trim();
+    const to = document.getElementById("pasteTo").value.trim();
+    if (!text) { showToast("Paste the post text or a link first.", true); return; }
+    const inputs = { action: "paste", text };
+    if (to) inputs.to = to;
+    dispatch(inputs, "Send application email");
+    return;
+  }
+
   // cover letter viewer (private file via API)
   const letter = e.target.closest("[data-letter]");
   if (letter) {
