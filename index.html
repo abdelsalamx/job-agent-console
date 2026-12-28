@@ -179,6 +179,8 @@
   #tokenInput { flex: 1 1 320px; border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; font: inherit; font-size: 13px; }
   .gate-msg { font-size: 12.5px; color: var(--muted); }
   .gate-msg.err { color: var(--red); }
+  .gate-note { margin: 10px 0 0; font-size: 12.5px; color: var(--muted); }
+  .gate-note code { font-size: 12px; }
   @media (max-width: 900px) {
     .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .picks { grid-template-columns: 1fr; }
@@ -207,9 +209,10 @@
     <ol>
       <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a> → <em>Generate new token</em> (fine-grained).</li>
       <li>Repository access → <em>Only select repositories</em> → <code>abdelsalamx/job-agent</code>.</li>
-      <li>Permissions → Repository permissions: <strong>Contents: Read-only</strong> and <strong>Actions: Read and write</strong> (Metadata: Read-only is added automatically).</li>
+      <li>Permissions → Repository permissions: <strong>Contents: Read-only</strong> (the default is <em>No access</em> — this is the one people miss) and <strong>Actions: Read and write</strong> (Metadata: Read-only is added automatically).</li>
       <li>Generate the token and paste it below.</li>
     </ol>
+    <p class="gate-note">Getting <code>403 Resource not accessible by personal access token</code>? The token is missing <strong>Contents: Read-only</strong> — edit the token at github.com/settings/personal-access-tokens, set it, and paste it again.</p>
     <div class="gate-row">
       <input id="tokenInput" type="password" placeholder="github_pat_…" autocomplete="off" spellcheck="false">
       <button type="button" class="btn primary" id="connectBtn">Connect</button>
@@ -316,8 +319,12 @@ async function gh(method, path, body) {
   }
   if (!res.ok) {
     let msg = res.status + " " + res.statusText;
-    try { const j = await res.json(); if (j && j.message) msg = res.status + " " + j.message; } catch (e) {}
-    throw new Error(msg);
+    let detail = "";
+    try { const j = await res.json(); if (j && j.message) { detail = j.message; msg = res.status + " " + j.message; } } catch (e) {}
+    const err = new Error(msg);
+    err.status = res.status;
+    err.detail = detail;
+    throw err;
   }
   if (res.status === 204) return null;
   const text = await res.text();
@@ -346,7 +353,24 @@ async function loadSnapshot() {
   try {
     snap = JSON.parse(await ghFileText("reports/dashboard.json"));
   } catch (err) {
-    throw new Error("Cannot read reports/dashboard.json on the '" + CFG.branch + "' branch (" + err.message + "). Run the agent once in GitHub Actions to create it.");
+    if (err.status === 403 || err.status === 401) {
+      const e = new Error(
+        "Your token can sign in, but it is not allowed to read repo contents (403 " + (err.detail || "forbidden") + "). " +
+        "Fix: github.com/settings/personal-access-tokens → open this token → Repository permissions → " +
+        "Contents: Read-only (and make sure " + CFG.owner + "/" + CFG.repo + " is under 'Only select repositories'), then paste the token again."
+      );
+      e.status = err.status;
+      throw e;
+    }
+    if (err.status === 404) {
+      const e = new Error(
+        "reports/dashboard.json does not exist on the '" + CFG.branch + "' branch yet. " +
+        "Run the agent once (Actions → Job Agent 24/7 → Run workflow), then hit Refresh."
+      );
+      e.status = 404;
+      throw e;
+    }
+    throw err;
   }
   JOBS = Array.isArray(snap.jobs) ? snap.jobs : [];
   STATS = snap.stats || { by_status: {} };
@@ -591,22 +615,41 @@ async function connect(token) {
   msg.textContent = "checking token…";
   TOKEN = token.trim();
   if (!TOKEN) { msg.textContent = "Paste a token first."; msg.classList.add("err"); return; }
+
+  let user;
   try {
-    const user = await gh("GET", "/user");
+    user = await gh("GET", "/user");
+  } catch (err) {
+    TOKEN = "";
+    msg.textContent = "GitHub rejected the token itself (" + err.message + "). Check that it is complete and not expired, then paste it again.";
+    msg.classList.add("err");
+    setConnectedUI(false);
+    return;
+  }
+  try {
     await gh("GET", `/repos/${CFG.owner}/${CFG.repo}`);
-    localStorage.setItem(TOKEN_KEY, TOKEN);
-    msg.textContent = "";
-    document.getElementById("adminSub").textContent = "signed in as @" + (user && user.login || "?") + " · actions run in GitHub Actions";
-    setConnectedUI(true);
+  } catch (err) {
+    TOKEN = "";
+    msg.textContent = "This token cannot see " + CFG.owner + "/" + CFG.repo + " (" + err.message + "). In the token settings set Repository access → Only select repositories → " + CFG.owner + "/" + CFG.repo + ".";
+    msg.classList.add("err");
+    setConnectedUI(false);
+    return;
+  }
+  try {
     await loadSnapshot();
-    renderAll();
   } catch (err) {
     TOKEN = "";
     localStorage.removeItem(TOKEN_KEY);
-    msg.textContent = "Token rejected: " + err.message;
+    msg.textContent = err.message;
     msg.classList.add("err");
     setConnectedUI(false);
+    return;
   }
+  localStorage.setItem(TOKEN_KEY, TOKEN);
+  msg.textContent = "";
+  document.getElementById("adminSub").textContent = "signed in as @" + (user && user.login || "?") + " · actions run in GitHub Actions";
+  setConnectedUI(true);
+  renderAll();
 }
 
 async function start() {
@@ -614,16 +657,16 @@ async function start() {
   try {
     const user = await gh("GET", "/user");
     await gh("GET", `/repos/${CFG.owner}/${CFG.repo}`);
+    await loadSnapshot();
     document.getElementById("adminSub").textContent = "signed in as @" + (user && user.login || "?") + " · actions run in GitHub Actions";
     setConnectedUI(true);
-    await loadSnapshot();
     renderAll();
   } catch (err) {
     TOKEN = "";
     localStorage.removeItem(TOKEN_KEY);
     setConnectedUI(false);
     const msg = document.getElementById("gateMsg");
-    msg.textContent = "Saved token no longer works (" + err.message + ") — paste a new one.";
+    msg.textContent = "Saved token no longer works — " + err.message;
     msg.classList.add("err");
   }
 }
